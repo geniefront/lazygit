@@ -60,8 +60,8 @@ func (self *BasicCommitsController) GetKeybindings(opts types.KeybindingsOpts) [
 		},
 		{
 			Keys:              opts.GetKeys(opts.Config.Commits.CopyCommitAttributeToClipboard),
-			Handler:           self.withItem(self.copyCommitAttribute),
-			GetDisabledReason: self.require(self.singleItemSelected()),
+			Handler:           self.copyReviewSelection,
+			GetDisabledReason: self.require(self.itemsSelected()),
 			Description:       self.c.Tr.CopyCommitAttributeToClipboard,
 			Tooltip:           self.c.Tr.CopyCommitAttributeToClipboardTooltip,
 			OpensMenu:         true,
@@ -146,6 +146,39 @@ func (self *BasicCommitsController) getCommitMessageBody(hash string) string {
 	}
 	_, body := self.c.Helpers().Commits.SplitCommitMessageAndDescription(commitMessageBody)
 	return body
+}
+
+func (self *BasicCommitsController) copyReviewSelection() error {
+	commits, _, _ := self.context.GetSelectedItems()
+	if len(commits) == 0 {
+		return nil
+	}
+	if len(commits) == 1 {
+		return self.copyCommitAttribute(commits[0])
+	}
+
+	hashes := lo.Map(commits, func(commit *models.Commit, _ int) string { return commit.Hash() })
+	summary, err := self.c.Git().Commit.GetRangeReviewSummary(hashes)
+	if err != nil {
+		return err
+	}
+	return self.c.Menu(types.CreateMenuOptions{
+		Title:  self.c.Tr.CopyReviewRange,
+		Prompt: strings.TrimSpace(summary),
+		Items: []*types.MenuItem{
+			{
+				Label: self.c.Tr.CopyReviewRange,
+				Keys:  menuKey('r'),
+				OnPress: func() error {
+					if err := self.c.OS().CopyToClipboard(summary); err != nil {
+						return err
+					}
+					self.c.Toast(self.c.Tr.CopiedToClipboard)
+					return nil
+				},
+			},
+		},
+	})
 }
 
 func (self *BasicCommitsController) copyCommitAttribute(commit *models.Commit) error {

@@ -93,6 +93,60 @@ func (self *CommitCommands) GetReviewSummary(hash, subject string) (string, erro
 	return formatReviewSummary(subject+" ("+shortReviewHash(hash)+")", files), nil
 }
 
+func (self *CommitCommands) GetRangeReviewSummary(hashes []string) (string, error) {
+	if len(hashes) < 2 {
+		return "", fmt.Errorf("select two or more consecutive commits")
+	}
+	newest := hashes[0]
+	oldest := hashes[len(hashes)-1]
+	historyArgs := NewGitCmd("rev-list").Arg("--parents", "--max-count=1", oldest, "--").ToArgv()
+	parents, err := self.cmd.New(historyArgs).DontLog().RunWithOutput()
+	if err != nil {
+		return "", err
+	}
+	revisions := strings.Fields(parents)
+	var base string
+	if len(revisions) == 1 {
+		emptyTree := NewGitCmd("hash-object").Arg("-t", "tree", "--stdin").ToArgv()
+		base, err = self.cmd.New(emptyTree).SetStdin("").DontLog().RunWithOutput()
+		if err != nil {
+			return "", err
+		}
+		base = strings.TrimSpace(base)
+	} else if len(revisions) > 1 {
+		base = revisions[1]
+	} else {
+		return "", fmt.Errorf("could not determine the start of the selected range")
+	}
+	args := NewGitCmd("diff").
+		Arg("--no-ext-diff", "--numstat", "-z", "--find-renames", base, newest, "--").
+		ToArgv()
+	output, err := self.cmd.New(args).DontLog().RunWithOutput()
+	if err != nil {
+		return "", err
+	}
+	files, err := parseReviewNumstat(output)
+	if err != nil {
+		return "", err
+	}
+	title := fmt.Sprintf("Net changes from %s through %s (%d commits)",
+		shortReviewHash(oldest), shortReviewHash(newest), len(hashes))
+	return formatReviewSummary(title, files), nil
+}
+
+func matchesReviewRange(selected []string, history string) bool {
+	actual := strings.Fields(history)
+	if len(selected) != len(actual) {
+		return false
+	}
+	for index, hash := range selected {
+		if actual[index] != hash {
+			return false
+		}
+	}
+	return true
+}
+
 func shortReviewHash(hash string) string {
 	if len(hash) < 8 {
 		return hash

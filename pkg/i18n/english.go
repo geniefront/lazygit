@@ -761,6 +761,7 @@ type TranslationSet struct {
 	ShowingDiffForRange                   string
 	CommitDiff                            string
 	CopyReviewSummary                     string
+	CopyReviewRange                       string
 	CopyCommitHashToClipboard             string
 	CommitHash                            string
 	CommitURL                             string
@@ -1995,6 +1996,7 @@ func EnglishTranslationSet() *TranslationSet {
 		ShowingDiffForRange:                      "Showing diff for range",
 		CommitDiff:                               "Commit diff",
 		CopyReviewSummary:                        "Copy review summary",
+		CopyReviewRange:                          "Copy range review summary",
 		CopyCommitHashToClipboard:                "Copy abbreviated commit hash to clipboard",
 		CommitHash:                               "Commit hash",
 		CommitURL:                                "Commit URL",
