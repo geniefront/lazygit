@@ -219,6 +219,21 @@ func (self *BasicCommitsController) copyCommitAttribute(commit *models.Commit) e
 			},
 			Keys: menuKey('a'),
 		},
+		{
+			Label: self.c.Tr.CopyReviewSummary,
+			OnPress: func() error {
+				summary, err := self.c.Git().Commit.GetReviewSummary(commit.Hash(), commit.Name)
+				if err != nil {
+					return err
+				}
+				if err := self.c.OS().CopyToClipboard(summary); err != nil {
+					return err
+				}
+				self.c.Toast(self.c.Tr.CopiedToClipboard)
+				return nil
+			},
+			Keys: menuKey('r'),
+		},
 		commitTagsItem,
 	}
 
